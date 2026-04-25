@@ -1,0 +1,19 @@
+GenLayer CryptoSentimentOracle Deployment
+==========================================
+Network:          Genlayer Bradbury Testnet
+Contract File:    C:\Users\HomePC\Downloads\crypto_sentiment_oracle.py
+Deployer Address: 0xC3D83361E299984baa4eB3E89C95aC6bc04F26A7
+Current Balance:  ~99.998 GEN
+
+Deployment Attempts:
+1. Hash: 0xc409cc075bf717cd2005bb60eea611c05a48733e158738be006421f05f117b3c (FINALIZED with error, address 0xd64d8E699C793d961aefE495BB0F5183b39715CF not found)
+2. Hash: 0x9cc3a3a763c2054e0a430c258f7934e99ee341b1b9a128a6223075fe8a545b7c (Stuck at status 3)
+3. Hash: 0xd5c085959e152d7853b5a753f223d83a40f370a2f2e32a8fbabf2f6868b5e2bb (Stuck at status 2)
+4. Hash: 0xc00a50f5ab427ff7501660d9fef03d760580091b3d5fc74ef18d4a88850216c8 (Simple test, stuck at status 1)
+5. Hash: 0xff314affc171b2aa1c4116bd5d50c9e73b8d2fe6f4faf1cca5b9d1f14d8fac9a (Test with pinned runner ID, stuck at status 1)
+
+STATUS: 
+- Discovered correct pinned Runner ID for Bradbury: py-genlayer:15qfivjvy80800rh998pcxmd2m8va1wq2qzqhz850n8ggcr4i9q0
+- Previous attempts using 'py-genlayer:test' were failing with 'invalid runner id' in traces.
+- The network is currently experiencing extreme consensus delays. Transactions (including 0xd5c08595...) are stuck in 'proposing' phase for 9+ hours.
+- Manual finalization is currently reverting as consensus hasn't reached the threshold.

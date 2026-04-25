@@ -1,0 +1,15 @@
+.env
+*.json
+!package.json
+tmp_request.json
+tmp_request_2.json
+node_modules/
+.gemini/
+.agents/
+.agent/
+_agents/
+_agent/
+*.webp
+*.png
+*.jpg
+help.txt

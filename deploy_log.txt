@@ -1,0 +1,174 @@
+- Setting up the deployment environment...
+[genlayer-js] initializeConsensusSmartContract() is deprecated and will be removed in a future release. The consensus contract is now resolved from the static chain definition.
+
+Deployment Parameters:
+{
+  code: '# { "Depends": "py-genlayer:test" }\n' +
+    'from genlayer import *\n' +
+    'import json\n' +
+    '\n' +
+    '\n' +
+    'class CryptoSentimentOracle(gl.Contract):\n' +
+    '    # ── Flat storage fields — Studio schema parser requires simple types ──────\n' +
+    '    coin_id: str\n' +
+    '    price_usd: str\n' +
+    '    change_24h: str\n' +
+    '    sentiment: str      # "BULLISH" | "BEARISH" | "NEUTRAL"\n' +
+    '    confidence: str     # "HIGH" | "MEDIUM" | "LOW"\n' +
+    '    reasoning: str\n' +
+    '    last_updated: str\n' +
+    '    total_analyses: u256\n' +
+    '\n' +
+    '    def __init__(self) -> None:\n' +
+    '        self.coin_id = ""\n' +
+    '        self.price_usd = ""\n' +
+    '        self.change_24h = ""\n' +
+    '        self.sentiment = "NEUTRAL"\n' +
+    '        self.confidence = "LOW"\n' +
+    '        self.reasoning = "No analysis run yet."\n' +
+    '        self.last_updated = ""\n' +
+    '        self.total_analyses = 0\n' +
+    '\n' +
+    '    # ─────────────────────────────────────────────────────────────────────────\n' +
+    '    # READ METHODS  (free, no consensus needed)\n' +
+    '    # ─────────────────────────────────────────────────────────────────────────\n' +
+    '\n' +
+    '    @gl.public.view\n' +
+    '    def get_latest_report(self) -> str:\n' +
+    '        """Returns the latest sentiment report as a JSON string."""\n' +
+    '        report = {\n' +
+    '            "coin_id": self.coin_id,\n' +
+    '            "price_usd": self.price_usd,\n' +
+    '            "change_24h": self.change_24h,\n' +
+    '            "sentiment": self.sentiment,\n' +
+    '            "confidence": self.confidence,\n' +
+    '            "reasoning": self.reasoning,\n' +
+    '            "last_updated": self.last_updated,\n' +
+    '            "total_analyses": str(self.total_analyses),\n' +
+    '        }\n' +
+    '        return json.dumps(report)\n' +
+    '\n' +
+    '    @gl.public.view\n' +
+    '    def get_sentiment(self) -> str:\n' +
+    '        """Returns just the current sentiment verdict: BULLISH / BEARISH / NEUTRAL."""\n' +
+    '        return self.sentiment\n' +
+    '\n' +
+    '    @gl.public.view\n' +
+    '    def get_total_analyses(self) -> u256:\n' +
+    '        """Returns how many times analyze() has been called."""\n' +
+    '        return self.total_analyses\n' +
+    '\n' +
+    '    # ─────────────────────────────────────────────────────────────────────────\n' +
+    '    # WRITE METHOD  (goes through validator consensus)\n' +
+    '    # ─────────────────────────────────────────────────────────────────────────\n' +
+    '\n' +
+    '    @gl.public.write\n' +
+    '    def analyze(self, coin_id: str, timestamp: str) -> None:\n' +
+    '        """\n' +
+    '        Fetch live market data for `coin_id`, run LLM sentiment analysis,\n' +
+    '        and store the result on-chain.\n' +
+    '\n' +
+    '        Parameters:\n' +
+    '          coin_id   -- CoinGecko coin ID e.g. "bitcoin", "ethereum", "solana"\n' +
+    '          timestamp -- ISO string from caller e.g. "2026-04-25T10:00Z"\n' +
+    '                       (GenVM has no clock so caller supplies this)\n' +
+    '        """\n' +
+    '        coin_id = coin_id.lower().strip()\n' +
+    '\n' +
+    '        # ── 1. Fetch live price data from CoinGecko (no API key required) ────\n' +
+    '        price_url = (\n' +
+    '            "https://api.coingecko.com/api/v3/simple/price"\n' +
+    '            "?ids=" + coin_id\n' +
+    '            + "&vs_currencies=usd"\n' +
+    '            + "&include_24hr_change=true"\n' +
+    '            + "&include_market_cap=true"\n' +
+    '        )\n' +
+    '        price_raw = gl.nondet.web.get_as_text(price_url)\n' +
+    '\n' +
+    '        # ── 2. Fetch hot crypto headlines from CryptoPanic (public feed) ─────\n' +
+    '        news_url = (\n' +
+    '            "https://cryptopanic.com/api/v1/posts/"\n' +
+    '            "?auth_token=public"\n' +
+    '            "&currencies=" + coin_id[:3].upper()\n' +
+    '            + "&filter=hot&public=true"\n' +
+    '        )\n' +
+    '        news_raw = gl.nondet.web.get_as_text(news_url)\n' +
+    '\n' +
+    '        # ── 3. Build the analysis prompt ──────────────────────────────────────\n' +
+    '        prompt = (\n' +
+    '            "You are a professional crypto market analyst.\\n\\n"\n' +
+    '            "Analyze the following live data for " + coin_id.upper() + " and respond with ONLY a JSON object.\\n\\n"\n' +
+    '            "== PRICE DATA (CoinGecko) ==\\n"\n' +
+    '            + price_raw[:1500]\n' +
+    '            + "\\n\\n== NEWS HEADLINES (CryptoPanic) ==\\n"\n' +
+    '            + news_raw[:2000]\n' +
+    "            + '\\n\\nReturn ONLY this JSON, no markdown, no explanation outside it:\\n'\n" +
+    "            '{\\n'\n" +
+    `            '  "price_usd": "<current USD price as a string>",\\n'\n` +
+    `            '  "change_24h": "<24h percent change, e.g. \\'+3.2%\\' or \\'-1.8%\\'>",\\n'\n` +
+    `            '  "sentiment": "<exactly one of: BULLISH, BEARISH, NEUTRAL>",\\n'\n` +
+    `            '  "confidence": "<exactly one of: HIGH, MEDIUM, LOW>",\\n'\n` +
+    `            '  "reasoning": "<2-3 sentences grounded in the data above>"\\n'\n` +
+    "            '}\\n\\n'\n" +
+    '            "Rules:\\n"\n' +
+    '            "- Base verdict ONLY on the data provided, not on prior knowledge.\\n"\n' +
+    '            "- If price data is missing or malformed, use NEUTRAL and LOW confidence.\\n"\n' +
+    '        )\n' +
+    '\n' +
+    '        # ── 4. Leader executes the LLM call ───────────────────────────────────\n' +
+    '        def leader_fn():\n' +
+    '            return gl.nondet.exec_prompt(prompt, response_format="json")\n' +
+    '\n' +
+    '        # ── 5. Validators check equivalence (direction must match) ─────────────\n' +
+    '        # Different validators may see slightly different price data fetched at\n' +
+    '        # different moments, but the directional verdict should be consistent.\n' +
+    '        def validator_fn(leaders_res) -> bool:\n' +
+    '            if not isinstance(leaders_res, gl.vm.Return):\n' +
+    '                return False\n' +
+    '            try:\n' +
+    '                my_result = leader_fn()\n' +
+    '                return my_result["sentiment"] == leaders_res.calldata["sentiment"]\n' +
+    '            except Exception:\n' +
+    '                return False\n' +
+    '\n' +
+    '        result = gl.vm.run_nondet_unsafe(leader_fn, validator_fn)\n' +
+    '\n' +
+    '        # ── 6. Persist results on-chain ───────────────────────────────────────\n' +
+    '        self.coin_id = coin_id\n' +
+    '        self.price_usd = str(result.get("price_usd", "N/A"))\n' +
+    '        self.change_24h = str(result.get("change_24h", "N/A"))\n' +
+    '        self.sentiment = str(result.get("sentiment", "NEUTRAL"))\n' +
+    '        self.confidence = str(result.get("confidence", "LOW"))\n' +
+    '        self.reasoning = str(result.get("reasoning", ""))\n' +
+    '        self.last_updated = timestamp\n' +
+    '        self.total_analyses = self.total_analyses + 1\n',
+  args: [],
+  leaderOnly: false
+}
+GenLayer RPC error (eth_getTransactionCount): fetch failed
+
+Error:
+UnknownRpcError: An unknown RPC error occurred.
+
+Details: fetch failed
+Version: viem@2.37.2
+    at withRetry.delay.count.count (file:///C:/Users/HomePC/Documents/GENLAYER/node_modules/genlayer/dist/index.js:27107:19)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async attemptRetry (file:///C:/Users/HomePC/Documents/GENLAYER/node_modules/genlayer/dist/index.js:25474:22) {
+  details: 'fetch failed',
+  docsPath: undefined,
+  metaMessages: undefined,
+  shortMessage: 'An unknown RPC error occurred.',
+  version: '2.37.2',
+  code: -1,
+  [cause]: [TypeError: fetch failed] {
+    [cause]: [Error: A82E0000:error:0A000417:SSL routines:ssl3_read_bytes:ssl/tls alert illegal parameter:openssl\ssl\record\rec_layer_s3.c:918:SSL alert number 47
+    ] {
+      library: 'SSL routines',
+      reason: 'ssl/tls alert illegal parameter',
+      code: 'ERR_SSL_SSL/TLS_ALERT_ILLEGAL_PARAMETER'
+    }
+  }
+}
+
+× Error deploying contract
